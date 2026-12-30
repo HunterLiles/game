@@ -1,0 +1,7 @@
+/.git-local/
+/build*/
+/cmake-build-*/
+/.cache/
+/compile_commands.json
+/CMakeUserPresets.json
+__pycache__/

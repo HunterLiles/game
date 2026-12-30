@@ -1,0 +1,23 @@
+[window]
+width = 1280
+height = 720
+target_fps = 120
+msaa = false
+
+[renderer]
+vertex_shader = "assets/shaders/model.vert"
+fragment_shader = "assets/shaders/model.frag"
+grass_shader = "assets/shaders/grass.vert"
+shield_shader = "assets/shaders/shield.frag"
+outline_shader = "assets/shaders/outline.frag"
+skybox_shader = "assets/shaders/skybox.frag"
+depth_shader = "assets/shaders/depth.frag"
+resolution_percent = 40 # percentage of each framebuffer dimension
+snap_pixels = 1.0     # 0 disables vertex snapping
+outline_percent = 0.45 # percent of render height, 0 disables it
+color_levels = 32
+
+[ui]
+metrics = true # Show FPS and frame times at startup
+inventory = "assets/ui/inventory.png"
+hotbar = "assets/ui/hotbar.png"

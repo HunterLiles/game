@@ -1,0 +1,90 @@
+[scene]
+file = "assets/scenes/0001.scene"
+
+[skeleton]
+health = 100
+detection_radius = 7.0 # world units, requires line of sight
+# Non-mages run 35% of the way from player walk to sprint speed.
+forget_seconds = 3.0 # continuously hidden and outside detection radius
+sword_damage = 10
+mace_damage = 16
+
+[skeleton.mage]
+pursuit_speed = 1.65 # walking and levitating
+damage = 12
+speed = 6.5
+range = 6.0
+radius = 0.14
+cast_seconds = 1.25
+cooldown = 1.5 # seconds between casts after recovery
+
+[sky]
+start_hour = 16.0
+day_seconds = 480 # real seconds per full day
+
+[grass]
+density = 120 # candidate blades per square unit
+height = 0.40
+wind_strength = 0.20
+
+[player]
+equip_hat = true
+equip_staff = true
+equip_trimmed_robe = false
+animation_fps = 4 # shared pose rate for all characters and equipment
+health = 100
+mana = 100
+stamina = 100
+speed = 3.2
+sprint_multiplier = 1.7
+crouch_multiplier = 0.48
+sprint_stamina_per_second = 12.0
+spell = "fireball" # selects a table under [spells]
+jump_height = 0.45
+jump_duration = 0.42 # seconds
+roll_distance = 3.5
+roll_duration = 0.60 # seconds
+roll_stamina = 20
+
+[player.potions]
+health = 30
+mana = 30
+cooldown = 3.0 # seconds per potion, tracked independently
+
+[player.regeneration]
+stamina = 16.0 # points per second when not sprinting
+health = 1.0
+mana = 0.5
+sprint_resume = 35.0 # minimum stamina to sprint again after exhaustion
+
+[spells.shield]
+mana_per_second = 10.0
+
+[spells.ice_spike]
+# Direct hits only. Uses fireball's cast, damage and buildup settings.
+chilled_speed = 0.5 # fraction of normal movement speed while slowed
+
+[spells.fireball]
+kind = "fireball"
+mana_cost = 5
+damage = 20
+blast_radius = 2.0
+splash_fraction = 0.5 # maximum fraction of direct damage, falls off with distance
+ignite_hits = 2 # each splash counts as half a hit
+heat_seconds = 3.0 # reset buildup after this gap between hits
+burn_seconds = 1.5 # each hit while burning adds half this duration
+burn_damage = 12 # three ticks per initial burn
+cast_seconds = 0.9 # includes the windup, throw and recovery (maximum 1.5)
+speed = 25.0
+radius = 0.16
+range = 20.0
+
+[camera]
+yaw = 45
+elevation = 35.264
+view_height = 13
+min_view_height = 7
+max_view_height = 18
+zoom_step = 1.12 # magnification per wheel notch
+forward_offset = 0.8
+tree_fade_radius = 2.75

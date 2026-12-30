@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="32" shape-rendering="crispEdges">
+  <!-- Fireball -->
+  <path fill="#c93525" d="M1 1h2v1h2v1h2v1h2V2h1v2h2v2h2v2h1v4h-1v2h-2v1H7v-1H5v-2H4v-2H2V9h2V7H3V5H2V3H1z"/>
+  <path fill="#ff7921" d="M3 3h1v1h2v1h2v1h3V5h1v2h1v1h1v4h-1v1h-2v1H8v-1H6v-2H5V8h1V7H5V6H4V5H3zM1 6h1v1H1zM6 1h1v1H6z"/>
+  <path fill="#ffca38" d="M6 6h1v1h2v1h3v1h1v3h-2v1H8v-1H7v-2H6V9h1V8H6z"/>
+  <path fill="#fff8bb" d="M8 9h3v1h1v2H9v-1H8z"/>
+  <!-- Mana shield -->
+  <g transform="translate(16)">
+    <path fill="#75ddff" d="M7 1h2v1h3v1h3v5h-1v3h-2v2h-2v1H9v1H7v-1H6v-1H4v-2H2V8H1V3h3V2h3z"/>
+    <path fill="#1849bc" d="M7 3h2v1h3v1h1v3h-1v2h-2v2H9v1H7v-1H6v-2H4V8H3V5h1V4h3z"/>
+    <path fill="#238bff" d="M7 3h1v10H7v-1H6v-2H4V8H3V5h1V4h3z"/>
+    <path fill="#e5ffff" d="M7 5h2v2h2v1H9v2H7V8H5V7h2zM2 3h3v1H3v2H2z"/>
+  </g>
+  <!-- Ice spike -->
+  <g transform="translate(32)">
+    <path fill="#2574dd" d="M1 1h3v1h3v1h3v1h2v2h2v5h-1v2h-2v1H6v-2H4v-2H3V7H2V4H1z"/>
+    <path fill="#61ceff" d="M1 1h3v1h3v1h3v1h2v2h1v2H9v4H7v-2H5V8H4V6H3V4H2V2H1zM11 11h2v2h-2zM14 14h1v1h-1z"/>
+    <path fill="#e2ffff" d="M1 1h2v1h2v1h2v1h2v1h2v2H8V6H6V5H5V4H4V3H3V2H1zM8 8h2v2H8zM2 12h1v1H2zM13 2h1v1h-1z"/>
+  </g>
+  <!-- Health and mana flasks -->
+  <defs>
+    <g id="flask">
+      <path fill="#975834" d="M6 1h4v3H6z"/>
+      <path fill="#ffd084" d="M6 1h4v1H6z"/>
+      <path fill="#9aa5c2" d="M5 3h6v2h-1v2h2v1h1v1h1v4h-1v1h-1v1H4v-1H3v-1H2V9h1V8h1V7h2V5H5z"/>
+      <path fill="#343345" d="M7 5h2v3h2v1H5V8h2z"/>
+      <path fill="#f2f8ff" d="M5 3h5v1H5zM6 5h1v2H6zM4 7h2v1H4zM3 8h1v1H3z"/>
+      <path fill="currentColor" d="M4 9h8v1h1v3h-1v1H4v-1H3v-3h1z"/>
+      <path fill="#190d38" opacity=".45" d="M11 10h2v3h-1v1H4v-1h6v-1h1z"/>
+      <path fill="#fff" opacity=".4" d="M4 9h8v1H4z"/>
+      <path fill="#fff" d="M4 10h1v2H4z"/>
+    </g>
+  </defs>
+  <use href="#flask" y="16" color="#ff3044"/>
+  <use href="#flask" x="16" y="16" color="#248aff"/>
+</svg>
