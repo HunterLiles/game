@@ -44,7 +44,7 @@ static int run_scene(const EngineConfig *e, const GameConfig *g, Scene *scene,
     goto cleanup;
   Player player = create_player(g, &layout.start);
   if (!load_renderer(&renderer, &layout, &spells, e, g) ||
-      !load_ui(&ui, &renderer.textures, e, player.rig.equipped)) {
+      !load_ui(&ui, &renderer.textures, e, &player)) {
     fprintf(stderr, "Could not load scene or UI resources\n");
     goto cleanup;
   }

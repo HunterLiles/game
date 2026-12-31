@@ -30,6 +30,9 @@ typedef struct {
   char scene[512];
   PlayerStats initial_stats, regeneration;
   float potion_health, potion_mana, potion_cooldown;
+  struct {
+    float points_per_level, sprint_per_second, jump, roll;
+  } endurance;
   float sprint_resume;
   float sprint_stamina_per_second;
   SpellConfig spell, mage_spell;

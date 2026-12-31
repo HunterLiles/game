@@ -39,8 +39,10 @@ bool potion_equipped(const UI *ui, Potion potion) {
 }
 
 bool load_ui(UI *ui, Textures *textures, const EngineConfig *engine,
-             Equipment equipped) {
-  init_inventory(ui, equipped);
+             const Player *player) {
+  init_inventory(ui, player->rig.equipped);
+  for (int i = 0; i < ATTRIBUTE_COUNT; i++)
+    ui->last_attributes[i] = player->attributes[i];
   ui->metrics = engine->metrics;
   style_ui();
   if (!store_texture(textures, LoadTexture(engine->inventory), &ui->sheet) ||
@@ -93,6 +95,10 @@ static void layout_panel(UI *ui, int w, int h, Vector2 mouse) {
   float x = roundf(ui->anchor.x * (w - width)),
         y = roundf(ui->anchor.y * (h - height));
   ui->panel = (Rectangle){x, y, width, height};
+  for (int i = 0; i < 2; i++)
+    ui->inventory_tabs[i] = (Rectangle){
+        x + roundf((.125f + 2 * i) * size), y + roundf(.125f * size),
+        roundf(1.75f * size), roundf(.5f * size)};
   const Vector2 offsets[SLOT_COUNT] = {
       {1.5f, .75f},
       {1.5f, 2},
@@ -109,7 +115,8 @@ static void layout_panel(UI *ui, int w, int h, Vector2 mouse) {
                          : (Vector2){4.5f + j % COLUMNS, .5f + j / COLUMNS};
     ui->cells[i] = (Rectangle){x + roundf(offset.x * size),
                                y + roundf(offset.y * size), size, size};
-    if (!ui->dragging && CheckCollisionPointRec(mouse, ui->cells[i]))
+    if (!ui->dragging && (i >= SLOT_COUNT || !ui->show_attributes) &&
+        CheckCollisionPointRec(mouse, ui->cells[i]))
       ui->hovered = i;
   }
 }
@@ -124,7 +131,7 @@ bool update_ui(UI *ui, Player *player) {
     return true;
   else if (IsKeyPressed(KEY_K))
     ui->open = ui->open == UI_SKILLS ? UI_CLOSED : UI_SKILLS;
-  else if (IsKeyPressed(KEY_I))
+  else if (IsKeyPressed(KEY_C))
     ui->open = ui->open == UI_INVENTORY ? UI_CLOSED : UI_INVENTORY;
   else if (!ui->open)
     return false;
@@ -143,6 +150,9 @@ bool update_ui(UI *ui, Player *player) {
   layout_panel(ui, GetScreenWidth(), GetScreenHeight(), mouse);
   if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
     ui->selected = -1;
+    if (CheckCollisionPointRec(mouse, ui->inventory_tabs[0]) ||
+        CheckCollisionPointRec(mouse, ui->inventory_tabs[1]))
+      return true;
     if (ui->hovered >= 0)
       transfer(ui, player, ui->hovered);
     else if (CheckCollisionPointRec(mouse, ui->panel)) {
@@ -164,13 +174,41 @@ static Rectangle outline(const UI *ui, int index) {
   return rect;
 }
 
-static void draw_inventory(const UI *ui, const Textures *textures) {
+static void draw_attributes(Rectangle panel, float size, const Player *player) {
+  static const char *names[ATTRIBUTE_COUNT] = {
+      [STRENGTH] = "Strength",   [ENDURANCE] = "Endurance",
+      [DEXTERITY] = "Dexterity", [INTELLIGENCE] = "Intelligence",
+      [WISDOM] = "Wisdom",       [CHARISMA] = "Charisma"};
+  Font font = GuiGetFont();
+  int height = GuiGetStyle(DEFAULT, TEXT_SIZE);
+  for (int i = 0; i < ATTRIBUTE_COUNT; i++) {
+    float y = panel.y + roundf((1.125f + i * .625f) * size - height * .5f);
+    float pad = roundf(size * .3f);
+    DrawTextEx(font, names[i], (Vector2){panel.x + pad, y}, height, 1, WHITE);
+    const char *value = TextFormat("%d", player->attributes[i]);
+    float right = panel.x + 4 * size - pad;
+    float x = roundf(right - MeasureTextEx(font, value, height, 1).x);
+    DrawTextEx(font, value, (Vector2){x, y}, height, 1, WHITE);
+  }
+}
+
+static void draw_inventory(UI *ui, const Textures *textures,
+                           const Player *player) {
   Rectangle panel = ui->panel;
   float size = ui->cells[0].width;
   DrawRectangleRec(panel, BLACK);
   DrawRectangleLinesEx(panel, 1, ui->dragging ? WHITE : frame);
   DrawRectangle(panel.x + 4 * size, panel.y + 1, 1, panel.height - 2, frame);
-  for (int i = 0; i < CELL_COUNT; i++) {
+  GuiSetStyle(DEFAULT, TEXT_SIZE, 10 * (int)fmaxf(1, floorf(size / 32)));
+  if (GuiButton(ui->inventory_tabs[0], "Equipment"))
+    ui->show_attributes = false;
+  if (GuiButton(ui->inventory_tabs[1], "Skills"))
+    ui->show_attributes = true;
+  DrawRectangleLinesEx(ui->inventory_tabs[ui->show_attributes], 1, WHITE);
+  if (ui->show_attributes)
+    draw_attributes(panel, size, player);
+  int first = ui->show_attributes ? SLOT_COUNT : 0;
+  for (int i = first; i < CELL_COUNT; i++) {
     Rectangle rect = ui->cells[i];
     DrawRectangleLinesEx(outline(ui, i), 1, cell);
     int sprite = ui->items[i].sprite;
@@ -188,9 +226,9 @@ static void draw_inventory(const UI *ui, const Textures *textures) {
     Rectangle dest = {rect.x + inset, rect.y + inset, side, side};
     DrawTexturePro(sheet, src, dest, (Vector2){0}, 0, WHITE);
   }
-  if (ui->hovered >= 0)
+  if (ui->hovered >= first)
     DrawRectangleLinesEx(outline(ui, ui->hovered), 1, hover);
-  if (ui->selected >= 0)
+  if (ui->selected >= first)
     DrawRectangleLinesEx(outline(ui, ui->selected), 1, WHITE);
 }
 
@@ -218,6 +256,49 @@ static void draw_bar(Rectangle bar, float value, Color color) {
   int fill = roundf((bar.width - 2) * Clamp(value, 0, 100) / 100);
   if (fill > 0)
     DrawRectangle(bar.x + 1, bar.y + 1, fill, bar.height - 2, color);
+}
+
+static void draw_level(const Player *player) {
+  int w = GetScreenWidth(), h = GetScreenHeight();
+  Font font = GuiGetFont();
+  int size = 10 * (int)fmaxf(1, roundf(h * .0022f));
+  const char *level = TextFormat("%d", player->level);
+  float width = MeasureTextEx(font, level, size, 1).x;
+  Vector2 pos = {roundf((w - width) / 2), h - size - roundf(h * .012f) - 4};
+  DrawTextEx(font, level, Vector2Add(pos, (Vector2){1, 1}), size, 1, BLACK);
+  DrawTextEx(font, level, pos, size, 1, WHITE);
+}
+
+static void draw_skill_notices(UI *ui, const Player *player, int margin) {
+  static const char *labels[ATTRIBUTE_COUNT] = {
+      [STRENGTH] = "str++",     [ENDURANCE] = "end++", [DEXTERITY] = "dex++",
+      [INTELLIGENCE] = "int++", [WISDOM] = "wis++",    [CHARISMA] = "cha++"};
+  double now = GetTime();
+  for (int i = 0; i < ATTRIBUTE_COUNT; i++) {
+    if (player->attributes[i] > ui->last_attributes[i]) {
+      for (int j = SKILL_NOTICE_LIMIT - 1; j > 0; j--)
+        ui->notices[j] = ui->notices[j - 1];
+      ui->notices[0] = (SkillNotice){i, now + 2.5};
+    }
+    ui->last_attributes[i] = player->attributes[i];
+  }
+
+  int h = GetScreenHeight();
+  int size = 10 * (int)fmaxf(1, roundf(h * .0022f));
+  int right = GetScreenWidth() - margin;
+  Font font = GuiGetFont();
+  for (int i = 0; i < SKILL_NOTICE_LIMIT; i++) {
+    SkillNotice notice = ui->notices[i];
+    if (notice.expires <= now)
+      break;
+    float alpha = fminf(1, (notice.expires - now) / .75);
+    const char *text = labels[notice.attribute];
+    Vector2 pos = {right - roundf(MeasureTextEx(font, text, size, 1).x),
+                   h - margin - size - i * (size + size / 2)};
+    DrawTextEx(font, text, Vector2Add(pos, (Vector2){1, 1}), size, 1,
+               Fade(BLACK, alpha));
+    DrawTextEx(font, text, pos, size, 1, Fade(WHITE, alpha));
+  }
 }
 
 static void draw_damage(const DamageNumber *numbers, Rectangle bar) {
@@ -371,34 +452,83 @@ static Rectangle slot_rect(Hotbar bar, int key) {
 static const char *ability_names[ABILITY_COUNT] = {"Clear", "Fireball",
                                                    "Shield", "Ice Spike"};
 
-static void draw_skill_tree(Texture2D sheet, int size) {
-  int cx = GetScreenWidth() / 2, cy = GetScreenHeight() / 2;
-  Rectangle panel = {cx - 3 * size, cy - 2 * size, 6 * size, 4 * size};
+static void skill_node(Vector2 center, int size) {
+  Rectangle box = {center.x - size / 2, center.y - size / 2, size, size};
+  DrawRectangleRec(box, BLACK);
+  DrawRectangleLinesEx(
+      box, 1, CheckCollisionPointRec(GetMousePosition(), box) ? hover : cell);
+}
+
+// Paths use local coordinates in units of the spacing between skills.
+static void skill_path(Vector2 origin, int unit, const Vector2 *points,
+                       int count, float angle) {
+  int size = 2 * roundf(unit * .35f);
+  Vector2 previous = origin;
+  for (int i = 0; i < count; i++) {
+    Vector2 offset = Vector2Scale(Vector2Rotate(points[i], angle), unit);
+    Vector2 next = {origin.x + roundf(offset.x), origin.y + roundf(offset.y)};
+    if (i) {
+      DrawLineV(previous, next, frame);
+      skill_node(previous, size);
+    }
+    previous = next;
+  }
+  skill_node(previous, size);
+}
+
+static void draw_skill_tree(UI *ui, Texture2D sheet) {
+  static const char *tabs[SKILL_TAB_COUNT] = {"Fire", "Ice", "Defence"};
+  static const Ability spells[SKILL_TAB_COUNT] = {FIREBALL, ICE_SPIKE, SHIELD};
+  int w = GetScreenWidth(), h = GetScreenHeight();
+  int unit = fmaxf(1, floorf(fminf(w * .03f, h * .045f)));
+  Rectangle panel = {w / 2 - 9 * unit, h / 2 - 6 * unit, 18 * unit, 12 * unit};
   DrawRectangleRec(panel, BLACK);
   DrawRectangleLinesEx(panel, 1, frame);
-  const Ability nodes[] = {SHIELD, FIREBALL, ICE_SPIKE};
-  const Vector2 centers[] = {
-      {cx, cy - size}, {cx - size, cy + size / 2}, {cx + size, cy + size / 2}};
-  for (int i = 1; i < 3; i++)
-    DrawLineV(centers[0], centers[i], frame);
-
-  int side = 16 * (size * 3 / 64);
-  GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_CENTER);
-  for (int i = 0; i < 3; i++) {
-    Ability ability = nodes[i];
-    Vector2 center = centers[i];
-    Rectangle node = {center.x - size / 2, center.y - size / 2, size, size};
-    DrawRectangleRec(node, BLACK);
-    DrawRectangleLinesEx(
-        node, 1,
-        CheckCollisionPointRec(GetMousePosition(), node) ? hover : cell);
-    Rectangle src = {(ability - 1) * 16, 0, 16, 16};
-    Rectangle dest = {center.x - side / 2, center.y - side / 2, side, side};
-    DrawTexturePro(sheet, src, dest, (Vector2){0}, 0, WHITE);
-    Rectangle label = {center.x - size, node.y + size + 2, 2 * size, size / 2};
-    GuiLabel(label, ability_names[ability]);
+  GuiSetStyle(DEFAULT, TEXT_SIZE, 10 * (int)fmaxf(1, roundf(unit / 20.f)));
+  Rectangle tabs_rect[SKILL_TAB_COUNT];
+  for (int i = 0; i < SKILL_TAB_COUNT; i++) {
+    tabs_rect[i] = (Rectangle){panel.x + unit, panel.y + unit + i * 2 * unit,
+                               4 * unit, floorf(1.5f * unit)};
+    if (GuiButton(tabs_rect[i], tabs[i]))
+      ui->skill_tab = i;
   }
-  GuiSetStyle(LABEL, TEXT_ALIGNMENT, TEXT_ALIGN_RIGHT);
+  DrawRectangleLinesEx(tabs_rect[ui->skill_tab], 1, WHITE);
+
+  Vector2 center = {w / 2 + 2 * unit, h / 2};
+  Vector2 root = center;
+  if (ui->skill_tab == SKILL_FIRE) {
+    const Vector2 flame[] = {
+        {0, 5},     {-1.6, 4.6}, {-3, 3.5},    {-3.8, 2},  {-3.8, .3},
+        {-3, -1.6}, {-2.3, .2},  {-1.3, -1.6}, {-1, -3.3}, {-1.6, -5},
+        {.2, -4},   {1.5, -2.5}, {2, -.6},     {3, -2},    {3.8, 0},
+        {3.8, 2},   {3, 3.5},    {1.6, 4.6},   {0, 5},     {-1.4, 3.2},
+        {-.8, 1.7}, {0, 0},      {1.3, 1.9},   {1.6, 3.4}, {0, 5}};
+    skill_path(center, unit, flame, sizeof flame / sizeof *flame, 0);
+    root.y += 5 * unit;
+  } else if (ui->skill_tab == SKILL_ICE) {
+    const Vector2 arm[] = {{0, 0}, {0, -1.6}, {0, -3.2}, {0, -5}};
+    const Vector2 fork[] = {{-1.2, -4.1}, {0, -3.2}, {1.2, -4.1}};
+    for (int i = 0; i < 6; i++) {
+      skill_path(center, unit, arm, 4, i * PI / 3);
+      skill_path(center, unit, fork, 3, i * PI / 3);
+    }
+  } else {
+    const Vector2 rim[] = {{0, -5}, {-2, -4.2},  {-4, -3.8},  {-4, -2},
+                           {-4, 0}, {-3.5, 1.8}, {-2.6, 3.2}, {-1.4, 4.2},
+                           {0, 5},  {1.4, 4.2},  {2.6, 3.2},  {3.5, 1.8},
+                           {4, 0},  {4, -2},     {4, -3.8},   {2, -4.2},
+                           {0, -5}};
+    const Vector2 spine[] = {{0, -5},  {0, -3.5}, {0, -2}, {0, 0},
+                             {0, 1.7}, {0, 3.4},  {0, 5}};
+    const Vector2 cross[] = {{-4, -2}, {-2, -2}, {0, -2}, {2, -2}, {4, -2}};
+    skill_path(center, unit, rim, sizeof rim / sizeof *rim, 0);
+    skill_path(center, unit, spine, 7, 0);
+    skill_path(center, unit, cross, 5, 0);
+  }
+  int side = 2 * roundf(unit * .3f);
+  Rectangle src = {(spells[ui->skill_tab] - 1) * 16, 0, 16, 16};
+  Rectangle dest = {root.x - side / 2, root.y - side / 2, side, side};
+  DrawTexturePro(sheet, src, dest, (Vector2){0}, 0, WHITE);
 }
 
 static const Ability choices[] = {FIREBALL, SHIELD, ICE_SPIKE, ABILITY_NONE};
@@ -561,14 +691,16 @@ bool draw_pause_menu(UI *ui) {
   return exit;
 }
 
-void draw_ui(const UI *ui, const Textures *textures, const Player *player) {
+void draw_ui(UI *ui, const Textures *textures, const Player *player) {
   Hotbar bar = hotbar_layout();
   GuiSetStyle(DEFAULT, TEXT_SIZE, bar.margin);
   if (ui->metrics)
     draw_performance(&ui->frames, bar.margin);
   draw_hotbar(ui, player, textures->items[ui->hotbar], bar);
+  draw_level(player);
+  draw_skill_notices(ui, player, bar.margin);
   if (ui->open == UI_SKILLS)
-    draw_skill_tree(textures->items[ui->hotbar], bar.size);
+    draw_skill_tree(ui, textures->items[ui->hotbar]);
   else if (ui->open == UI_INVENTORY)
-    draw_inventory(ui, textures);
+    draw_inventory(ui, textures, player);
 }

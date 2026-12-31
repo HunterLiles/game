@@ -150,6 +150,12 @@ static bool read_game(toml_datum_t root, GameConfig *g) {
                 &g->regeneration.stamina) &&
          number(root, "player.regeneration.sprint_resume", 1, 100,
                 &g->sprint_resume) &&
+         number(root, "player.endurance.points_per_level", 1, 100000,
+                &g->endurance.points_per_level) &&
+         number(root, "player.endurance.sprint_per_second", 0, 100,
+                &g->endurance.sprint_per_second) &&
+         number(root, "player.endurance.jump", 0, 100, &g->endurance.jump) &&
+         number(root, "player.endurance.roll", 0, 100, &g->endurance.roll) &&
          number(root, "player.sprint_stamina_per_second", 0, 100,
                 &g->sprint_stamina_per_second) &&
          number(root, "spells.ice_spike.chilled_speed", .01f, 1,

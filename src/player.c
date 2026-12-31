@@ -145,8 +145,21 @@ void update_player(Player *player, Layout *layout, const GameConfig *g,
   bool moving = distance > 0.0001f && Vector3LengthSqr(input.direction) > 0;
   float previous_shield = player->rig.shield_time;
   update_resources(player, g, moving && sprinting, rolling, input.shield, dt);
-  if (!rolling && input.jump && player->jump_remaining <= 0)
+  bool start_jump = !rolling && input.jump && player->jump_remaining <= 0;
+  if (start_jump)
     player->jump_remaining = g->jump_duration;
+
+  if (moving && sprinting)
+    player->endurance_progress += sprint_time * g->endurance.sprint_per_second;
+  if (start_jump)
+    player->endurance_progress += g->endurance.jump;
+  if (start_roll)
+    player->endurance_progress += g->endurance.roll;
+  while (player->endurance_progress >= g->endurance.points_per_level &&
+         g->endurance.points_per_level > 0) {
+    player->endurance_progress -= g->endurance.points_per_level;
+    player->attributes[ENDURANCE]++;
+  }
 
   player->rig.ground = ground_height(layout->active, player->rig.position);
   player->rig.position.y = player->rig.ground;
@@ -207,7 +220,10 @@ void update_player(Player *player, Layout *layout, const GameConfig *g,
 
 Player create_player(const GameConfig *game, const Prop *start) {
   Player player = {.stats = game->initial_stats,
+                   .level = 1,
                    .exhausted = game->initial_stats.stamina <= 0};
+  for (int i = 0; i < ATTRIBUTE_COUNT; i++)
+    player.attributes[i] = 10;
   player.rig.position = start->position;
   player.rig.facing = start->rotation * DEG2RAD;
   equip_player(&player, game->equipped);

@@ -46,6 +46,12 @@ roll_distance = 3.5
 roll_duration = 0.60 # seconds
 roll_stamina = 20
 
+[player.endurance]
+points_per_level = 60
+sprint_per_second = 1.0
+jump = 0.5
+roll = 1.0
+
 [player.potions]
 health = 30
 mana = 30
